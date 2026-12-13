@@ -84,12 +84,15 @@ class Worker(QThread):
             (self.directory / "results.json").write_text(json.dumps(state, indent=2, ensure_ascii=False), encoding="utf-8")
             self.message = "로컬 결과 및 모델 저장 완료"
         elif kind == "restore":
-            state = json.loads((self.directory / "results.json").read_text(encoding="utf-8"))
-            models = [RLS(run.base, *state["settings"]) for _ in range(2)]
-            for i, model in enumerate(models):
-                model.load(self.directory / f"personal-{i}.npz")
-            if models[0].count != models[1].count:
-                raise ValueError("개인화 모델의 업데이트 수 불일치")
+            with np.load(self.directory / "personal.npz", allow_pickle=False) as arrays:
+                state = json.loads(arrays["state"].item())
+                models = [RLS(run.base, *state["settings"]) for _ in range(2)]
+                if (state["base"] != models[0].identity() or type(state["count"]) is not int
+                        or state["count"] < 0 or len(arrays["w"]) != 2 or len(arrays["p"]) != 2):
+                    raise ValueError("?? ?? ?? ??? ?? ?? ??")
+                for model, w, p in zip(models, arrays["w"], arrays["p"]):
+                    validate_state(w, p, len(run.base.classes))
+                    model.w, model.p, model.count = w, p, state["count"]
             run.personal, run.applied = models, set(state["applied"])
             run.previous = None
             self.message = "개인화 복원 완료 · 재착용 보정은 다시 수행하세요"

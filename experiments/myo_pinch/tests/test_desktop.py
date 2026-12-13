@@ -272,7 +272,7 @@ def test_qt_replay_and_failure(tmp_path):
             if predicate():
                 return
             time.sleep(.02)
-        pytest.fail(str(panel.worker.snapshot.get("status")))
+        pytest.fail(f"{panel.worker.snapshot.get('status')} / {panel.worker.snapshot.get('message')}")
 
     try:
         panel.connect_button.click()
