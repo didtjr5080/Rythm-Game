@@ -32,3 +32,5 @@
 - Windows 고정 sleep의 누적 지연 및 첫 묶음 샘플의 중복 집계로 Replay 수신률이 왜곡됐다. 실제 기록의 소스 클록으로 재생하고 첫 타임스탬프의 전체 샘플 묶음을 제외해 수신률을 계산하도록 수정했다.
 - 기존 게임 검사에서 `docs.check_game_modes`, `docs.check_player_profiles`, `docs.check_note_density`, `docs.check_pinch_extension`, `docs.check_pinch_judgement`가 통과했다. `WorkOrder.verify_emg_processing`은 기준 브랜치 점검과 최종 재실행에서 모두 임계값 기대 수치 5건이 불일치했다. `WorkOrder.verify_five_lane_input`은 기존 설정의 `LANE_COUNT=4`를 5로 요구해 실패했다. `git diff origin/main -- app legacy_web firmware`에서 변경이 없음을 검증했다.
 - 실제 BLED112/Myo 수신, 패킷 특성 순환, 착용 팔과 장축·부호, 피부 접촉 및 실제 개인화 효과는 측정하지 않았다. 게임 실장치 플레이도 다음 환경 범위다.
+
+- 원격 새 복제본에서 체크포인트 JSON이 LF로 정규화됐다. 학습 저장 포맷을 LF로 고정하고 인수인계 문서에 실제 배포 바이트의 해시를 기록했다.

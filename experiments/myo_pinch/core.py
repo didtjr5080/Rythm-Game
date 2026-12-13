@@ -140,7 +140,8 @@ class Model:
         npz = prefix.with_suffix(".npz")
         write_npz(npz, W0=self.w, P0=self.p, mean=self.mean, scale=self.scale)
         prefix.with_suffix(".json").write_text(
-            json.dumps({**self.meta, "npz_sha256": digest(npz)}, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+            json.dumps({**self.meta, "npz_sha256": digest(npz)}, indent=2, ensure_ascii=False) + "\n",
+            encoding="utf-8", newline="\n")
 
     @classmethod
     def load(cls, prefix):

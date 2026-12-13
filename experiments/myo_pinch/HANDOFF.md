@@ -26,7 +26,7 @@ Get-FileHash experiments/myo_pinch/checkpoints/pinch.npz,experiments/myo_pinch/c
 | 파일 | SHA-256 |
 |---|---|
 | `checkpoints/pinch.npz` | `ccd80f040c72fc9a6cee197f0714b648c1e9dbd2d7eb670c299507c9d1ce5a40` |
-| `checkpoints/pinch.json` | `4bd6aee3216982ce88b496e65763832310192088ff5780f0da43d1ebe9f41dc7` |
+| `checkpoints/pinch.json` | `b32513420f0ab726a95dda777fcb4bd8d2e695dba3c3f2c72481ada2247e6734` |
 
 공개 모델은 재학습 없이 Replay에서 작동한다. 모델의 `semantic_labels_verified=false`이며 `Pinch1`–`Pinch4`의 손가락 대응과 공개 데이터 기준 착용 방향은 unknown이다. 의미 모델 가중치는 로컬의 확인 라벨로 처음부터 생성한다. 익명 모델의 가중치 또는 공개 성능 수치를 의미 모델에 사용하지 않는다. Myo Replay에 공개 원본을 사용하려면 README의 download와 `--replay-zip` 명령을 실행한다.
 
