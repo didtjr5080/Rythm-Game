@@ -1,0 +1,8 @@
+......W max_abs 1.1102230246251565e-16 relative_l2 4.542828629453806e-16
+P max_abs 4.336808689942018e-18 relative_l2 4.944076471426679e-16
+.lambda 1 synthetic validation MSE 0.5216454289463404
+.lambda 0.999 synthetic validation MSE 0.5228571710551284
+.lambda 0.995 synthetic validation MSE 0.5277391208594715
+.lambda 0.99 synthetic validation MSE 0.5339177502826769
+................
+26 passed in 2.06s
