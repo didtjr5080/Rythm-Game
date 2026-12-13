@@ -1,7 +1,7 @@
 """실시간 상태, 확인된 trial 수집과 독립 평가."""
 from collections import deque
 from dataclasses import asdict
-from itertools import islice
+from itertools import islice, takewhile
 import time
 import uuid
 
@@ -123,7 +123,10 @@ class Session:
     def rate(times, now):
         while times and times[0] < now - 3:
             times.popleft()
-        return (len(times) - 1) / (times[-1] - times[0]) if len(times) > 1 and times[-1] > times[0] else 0.
+        if not times or times[-1] <= times[0]:
+            return 0.
+        first_batch = sum(1 for _ in takewhile(lambda stamp: stamp == times[0], times))
+        return (len(times) - first_batch) / (times[-1] - times[0])
 
     def health(self, now):
         if self.hardware and (self.last_imu is None or now-self.last_imu > .25

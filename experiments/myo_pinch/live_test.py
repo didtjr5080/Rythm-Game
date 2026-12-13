@@ -109,10 +109,11 @@ class Worker(QThread):
             else:
                 tape = replay(self.replay_zip, self.model.windows.size)
             cursor = 0
-            start = time.monotonic()
+            start = time.perf_counter()
+            replay_time = start
             last_draw = 0.
             while not self.isInterruptionRequested():
-                now = time.monotonic()
+                now = time.perf_counter()
                 try:
                     kind, args = self.commands.get_nowait()
                 except Empty:
@@ -127,7 +128,7 @@ class Worker(QThread):
                         self.message = str(exc)
                 if device:
                     packet = device.poll()
-                    now = time.monotonic()
+                    now = time.perf_counter()
                     if packet:
                         handle, kind, data = packet
                         if kind == "emg":
@@ -142,9 +143,12 @@ class Worker(QThread):
                         run.invalidate()
                     step = max(1, run.windows.hz // 20)
                     rows = tape[cursor:cursor+step]
-                    run.packet(now, rows)
+                    run.packet(replay_time, rows)
                     cursor += len(rows)
-                    self.msleep(50)
+                    replay_time += len(rows) / run.windows.hz
+                    delay = replay_time - time.perf_counter()
+                    if delay > 0:
+                        time.sleep(delay)
                 if now - last_draw >= .09:
                     emg, imu = run.health(now)
                     phase = run.tick(now)

@@ -192,7 +192,7 @@ def test_live_gap_and_anonymous_block(tmp_path):
     for i in range(30):
         session.packet(1+i*.01, np.ones((2, 8)), i%4)
     assert session.features is not None and session.result is None
-    assert session.rate(session.emg_times, 1.3) == pytest.approx(203.45, abs=.01)
+    assert session.rate(session.emg_times, 1.3) == pytest.approx(200, abs=.01)
     session.packet(1.3, np.ones((2, 8)), 3)
     assert len(session.raw) == 2 and session.features is None
     assert session.loss == 1
