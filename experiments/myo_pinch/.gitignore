@@ -1,0 +1,7 @@
+__pycache__/
+.pytest_cache/
+local/
+*.zip
+*.npy
+*.npz
+!checkpoints/pinch.npz

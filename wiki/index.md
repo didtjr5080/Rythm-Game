@@ -1,3 +1,5 @@
+- [EXTRACTED: Myo PINCH ?? ?? ? ??](../experiments/myo_pinch/README.md)
+
 - [EXTRACTED: Reduced note frequency, including existing charts](../docs/note-density.md)
 
 - [EXTRACTED: Webcam game selection and note speed 50-200](../docs/camera-selection-speed.md)
