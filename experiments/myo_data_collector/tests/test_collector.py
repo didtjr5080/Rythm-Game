@@ -130,3 +130,47 @@ def test_source_connection_failure_and_disconnect(monkeypatch):
     worker.status.connect(lambda kind, message: status.append(kind))
     worker.run()
     assert status == ["connecting", "error", "disconnected"]
+
+
+def test_oymotion_reopens_after_disconnect_and_stuck_search(monkeypatch):
+    from experiments.myo_data_collector import hardware
+    from experiments.myo_data_collector.hardware import oymotion
+
+    clock = 0
+    interrupted = False
+    readers, statuses = [], []
+    worker = hardware.Source("oymotion", "COM9", None, True)
+    worker.status.connect(lambda kind, message: statuses.append((kind, message)))
+
+    class FakeReader:
+        error = None
+        stopped = False
+
+        def __init__(self, port, packet, status):
+            assert port == "COM9"
+            assert all(reader.stopped for reader in readers)
+            readers.append(self)
+            self.connected = self.verified = len(readers) != 2
+            self.status = status
+            if self.connected:
+                packet(clock+1, "emg", [[2000]*8], None)
+
+        def close(self):
+            self.stopped = True
+
+    def sleep(milliseconds):
+        nonlocal clock, interrupted
+        clock += milliseconds*1_000_000
+        if len(readers) == 1 and not readers[0].stopped:
+            readers[0].status("disconnected", "test disconnect")
+        if len(readers) == 3:
+            interrupted = True
+
+    monkeypatch.setattr(oymotion, "CollectorReader", FakeReader)
+    monkeypatch.setattr(hardware.time, "perf_counter_ns", lambda: clock)
+    monkeypatch.setattr(worker, "msleep", sleep)
+    monkeypatch.setattr(worker, "isInterruptionRequested", lambda: interrupted)
+    worker.oymotion()
+    assert len(readers) == 3 and all(reader.stopped for reader in readers)
+    assert [kind for kind, _ in statuses].count("connected") == 2
+    assert any("15초" in message for kind, message in statuses if kind == "error")

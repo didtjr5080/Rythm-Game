@@ -1,4 +1,5 @@
 import struct
+from threading import Event
 import time
 
 import numpy as np
@@ -73,10 +74,22 @@ class Source(QThread):
     def oymotion(self):
         from .oymotion import CollectorReader
 
+        attempt = 0
+        previous_error = ""
         while not self.isInterruptionRequested():
+            attempt += 1
             reader = None
             ready = False
             last_emg = 0
+            link_lost = Event()
+            started = time.perf_counter_ns()
+            configured_since = None
+
+            def status(code, message):
+                if code == "disconnected":
+                    link_lost.set()
+                else:
+                    self.status.emit(code, message)
 
             def forward(stamp, kind, data, handle):
                 nonlocal last_emg
@@ -85,29 +98,42 @@ class Source(QThread):
                 self.packet.emit(stamp, kind, data, handle)
 
             try:
-                self.status.emit("connecting", "OYMotion USB 동글 연결 시작")
-                reader = CollectorReader(self.port, forward, self.status.emit)
+                message = f"OYMotion 검색 및 연결 시도 {attempt}"
+                if previous_error:
+                    message += f" · 직전 오류: {previous_error}"
+                self.status.emit("connecting", message)
+                reader = CollectorReader(self.port, forward, status)
                 while not self.isInterruptionRequested():
                     if reader.error:
                         raise OSError(reader.error)
                     configured = reader.connected and reader.verified
                     now = time.perf_counter_ns()
-                    if configured and not ready:
-                        last_emg = now
-                        self.status.emit("connected", "gForcePro+ 연결 완료")
-                    if configured and now-last_emg > 2_000_000_000:
-                        raise TimeoutError("OYMotion EMG 수신이 2초 이상 중단됐습니다")
-                    if ready and not configured and not self.reconnect:
-                        return
-                    ready = configured
+                    if link_lost.is_set() or (ready and not configured):
+                        raise OSError("gForcePro+ Bluetooth 연결이 끊겼습니다")
+                    if configured:
+                        if configured_since is None:
+                            configured_since = now
+                        if last_emg and not ready:
+                            ready = True
+                            self.status.emit("connected", "gForcePro+ Raw EMG 수신 시작")
+                        if ready and now-last_emg > 3_000_000_000:
+                            raise TimeoutError("OYMotion Raw EMG 수신이 3초 이상 중단됐습니다")
+                        if not ready and now-configured_since > 5_000_000_000:
+                            raise TimeoutError("장치는 연결됐지만 Raw EMG가 시작되지 않았습니다")
+                    elif now-started > 15_000_000_000:
+                        raise TimeoutError("15초 안에 gForcePro+ 검색 및 설정을 완료하지 못했습니다")
                     self.msleep(20)
             except (OSError, ValueError) as exc:
-                self.status.emit("error", str(exc))
+                previous_error = str(exc)
+                self.status.emit("error", previous_error)
             finally:
                 if reader:
                     reader.close()
-                if ready:
+                if ready and self.isInterruptionRequested():
                     self.status.emit("disconnected", "장치 연결 해제")
+            if reader and not reader.stopped:
+                self.status.emit("error", "OYMotion SDK 종료 지연 · 동글을 재연결한 뒤 다시 시도하세요")
+                return
             if not self.reconnect:
                 return
             for _ in range(20):

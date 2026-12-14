@@ -55,7 +55,11 @@ class CollectorReader(OYMotionReader):
         self.packet_callback(stamp, kind, data, None)
 
     def on_disconnected(self, handle, reason):
-        connected = handle == self._device
+        connected = handle is not None and handle in (self._device, self._connecting)
         super().on_disconnected(handle, reason)
         if connected:
             self.status_callback("disconnected", "OYMotion 연결 해제")
+
+    @property
+    def stopped(self):
+        return not self._thread.is_alive()
