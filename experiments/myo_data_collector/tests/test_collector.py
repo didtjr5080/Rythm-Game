@@ -152,7 +152,8 @@ def test_oymotion_reopens_after_disconnect_and_stuck_search(monkeypatch):
             assert all(reader.stopped for reader in readers)
             readers.append(self)
             self.connected = self.verified = len(readers) != 2
-            self.status = status
+            self.status = "SCANNING FOR ARMBAND"
+            self.notify = status
             if self.connected:
                 packet(clock+1, "emg", [[2000]*8], None)
 
@@ -163,7 +164,7 @@ def test_oymotion_reopens_after_disconnect_and_stuck_search(monkeypatch):
         nonlocal clock, interrupted
         clock += milliseconds*1_000_000
         if len(readers) == 1 and not readers[0].stopped:
-            readers[0].status("disconnected", "test disconnect")
+            readers[0].notify("disconnected", "test disconnect")
         if len(readers) == 3:
             interrupted = True
 
@@ -175,3 +176,4 @@ def test_oymotion_reopens_after_disconnect_and_stuck_search(monkeypatch):
     assert len(readers) == 3 and all(reader.stopped for reader in readers)
     assert [kind for kind, _ in statuses].count("connected") == 2
     assert any("15초" in message for kind, message in statuses if kind == "error")
+    assert any("마지막 단계: SCANNING FOR ARMBAND" in message for kind, message in statuses if kind == "error")
