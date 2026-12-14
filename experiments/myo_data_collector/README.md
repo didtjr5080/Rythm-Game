@@ -26,4 +26,6 @@ python -m venv experiments/myo_data_collector/local/venv
 
 `-Mode synthetic`은 테스트 신호, `-Mode replay -ReplayZip <Pinch.zip>`은 공개 EMG 재생, `-Mode hardware`는 기존 Myo/BLED112 경로다. 공개 Replay에는 IMU가 없으며 별도 출처로 기록된다.
 
+수집한 데이터로 분류 모델을 가볍게 비교하려면 `python -m experiments.myo_data_collector.quick_train --model all`을 실행한다. 모델은 ridge·lda·centroid·knn·logreg·mlp이고, scikit-learn을 설치하면 svm·rf도 쓸 수 있다. 평가는 반복 회차별(`--cv rep`) 또는 trial 하나씩 빼기(`--cv loto`)로 하며, 결과는 화면에만 출력한다. 옵션은 `--help`로 확인한다.
+
 [수집 절차](COLLECTION_PROTOCOL.md) · [데이터 스키마](DATA_SCHEMA.md) · [인수인계](HANDOFF.md) · [SDK 공식 형식](https://developer.oymotion.com/SDK/gForceSDK/)
