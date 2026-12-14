@@ -146,8 +146,9 @@ def test_oymotion_reopens_after_disconnect_and_stuck_search(monkeypatch):
         error = None
         stopped = False
 
-        def __init__(self, port, packet, status):
+        def __init__(self, port, packet, status, *, imu):
             assert port == "COM9"
+            assert not imu
             assert all(reader.stopped for reader in readers)
             readers.append(self)
             self.connected = self.verified = len(readers) != 2

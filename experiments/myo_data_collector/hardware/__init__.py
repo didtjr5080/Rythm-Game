@@ -18,9 +18,10 @@ class Source(QThread):
     packet = pyqtSignal(object, str, object, object)
     status = pyqtSignal(str, str)
 
-    def __init__(self, mode, port, replay, reconnect):
+    def __init__(self, mode, port, replay, reconnect, *, oymotion_imu=False):
         super().__init__()
         self.mode, self.port, self.replay, self.reconnect = mode, port, replay, reconnect
+        self.oymotion_imu = oymotion_imu
 
     def run(self):
         if self.mode == "oymotion":
@@ -102,7 +103,7 @@ class Source(QThread):
                 if previous_error:
                     message += f" · 직전 오류: {previous_error}"
                 self.status.emit("connecting", message)
-                reader = CollectorReader(self.port, forward, status)
+                reader = CollectorReader(self.port, forward, status, imu=self.oymotion_imu)
                 while not self.isInterruptionRequested():
                     if reader.error:
                         raise OSError(reader.error)

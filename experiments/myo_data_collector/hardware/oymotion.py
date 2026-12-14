@@ -7,7 +7,8 @@ from app.input.oymotion_reader import OYMotionReader
 
 
 class CollectorReader(OYMotionReader):
-    def __init__(self, port, packet, status):
+    def __init__(self, port, packet, status, *, imu=False):
+        self.capture_imu = imu
         self.packet_callback, self.status_callback = packet, status
         super().__init__(port=port or "auto")
 
@@ -28,6 +29,9 @@ class CollectorReader(OYMotionReader):
             self.packet_callback(time.perf_counter_ns(), "quat", (w, x, y, z), None)
 
     def _config_done(self, handle, result):
+        if not self.capture_imu:
+            super()._config_done(handle, result)
+            return
         try:
             self.sdk.check(result, "EMG configuration")
             # Raw EMG | Quaternion | Gyroscope | Accelerometer.

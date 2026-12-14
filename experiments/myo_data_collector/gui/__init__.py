@@ -62,6 +62,7 @@ class Window(QMainWindow):
             self.port.setEditText(port)
         self.auto = QCheckBox("자동 재연결")
         self.auto.setChecked(True)
+        self.oymotion_imu = QCheckBox("OYMotion IMU도 요청")
         self.device_status = QLabel("연결 대기")
         self.telemetry = QLabel()
         self.telemetry.setWordWrap(True)
@@ -70,6 +71,7 @@ class Window(QMainWindow):
         device.addRow(self.buttons(("검색", self.refresh_ports), ("연결", self.connect_source),
                                    ("해제", self.disconnect_source)), self.auto)
         device.addRow(self.device_status)
+        device.addRow(self.oymotion_imu)
         device.addRow(self.telemetry)
 
         plan = self.page("수집 계획")
@@ -245,7 +247,8 @@ class Window(QMainWindow):
                 return
             self.replay = Path(path)
         self.active_source = mode
-        self.source = Source(mode, self.port.currentText().strip(), self.replay, self.auto.isChecked())
+        self.source = Source(mode, self.port.currentText().strip(), self.replay, self.auto.isChecked(),
+                             oymotion_imu=self.oymotion_imu.isChecked())
         self.source.packet.connect(self.packet)
         self.source.status.connect(self.status)
         self.source.start()
@@ -393,7 +396,8 @@ class Window(QMainWindow):
         verified = float(self.verified.text()) if self.verified.text().strip() else None
         if verified is not None and (not np.isfinite(verified) or abs(verified) > 180 or not self.method.text().strip()):
             raise ValueError("확인 각도와 외부 측정 방법을 확인하세요")
-        q = self.quaternion() if self.active_source != "replay" else None
+        emg_only = self.active_source == "oymotion" and not self.source.oymotion_imu
+        q = self.quaternion() if self.active_source != "replay" and not emg_only else None
         reference = self.reference[1] if self.reference and self.reference[0] == item["session_id"] else (
             self.dataset.reference(item["session_id"]))
         estimate, swing = None, None
@@ -404,6 +408,7 @@ class Window(QMainWindow):
                 pass
         settings = self.dataset.protocol["settings"]
         self.block = self.dataset.open_block(item, dict(target_angle_deg=item["angle"], verified_angle_deg=verified,
+                 imu_requested=not emg_only and self.active_source != "replay",
                  verified_method=self.method.text().strip() if verified is not None else None,
                  estimated_angle_deg=estimate, estimated_valid=estimate is not None and self.active_source != "oymotion",
                  swing_deg=swing,
