@@ -32,6 +32,8 @@ Get-FileHash experiments/myo_pinch/checkpoints/pinch.npz,experiments/myo_pinch/c
 
 ## 2. L1 실기기 수신
 
+노트북에서 L0와 기존 게임 회귀 검사를 재실행했다. 사용자 지정 USB 시리얼 포트는 열렸으나 BGAPI 응답이 없었다. 동글 모델을 확인한 후 L1을 재개한다. [Laptop 검증 기록](reports/LAPTOP_VALIDATION.md) · [하드웨어 연결 기록](reports/HARDWARE_CONNECTION_REPORT.md)
+
 1. BLED112와 충전한 Myo를 사용자와 준비한다. 장치 관리자에서 Bluegiga COM 포트를 확인하고 해당 포트를 점유하는 앱을 닫는다. [실행/프로토콜 안내](README.md)
 2. `& $py -m experiments.myo_pinch.live_test --hardware --port COM5`에서 COM5를 실제 포트로 바꾸고 **연결 / 재생 시작**을 누른다. 단일 동글은 `--port` 생략 가능하다. Desktop에서 이 연결은 모의 BGAPI 및 잘못된 COM 오류까지 검증했다.
 3. 10초 이상 Raw EMG 8채널, EMG/IMU 수신률, 호스트 시각, 간격 이상 및 손실 하한을 관찰·기록한다. 200/50 Hz는 기준값이며 노트북 실측으로 확인한다. 휴식과 자발적 동작을 비교한다. 센서 타임스탬프와 정확한 손실률은 미제공이다. 실기기 연결 실패 시 오류 메시지, 동글 COM 상태와 펌웨어를 남긴다.
