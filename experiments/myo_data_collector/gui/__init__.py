@@ -15,7 +15,7 @@ from PyQt6.QtWidgets import (
 
 from experiments.myo_pinch.alignment import twist
 from ..acquisition import Capture, NS
-from ..hardware import Source, ports
+from ..hardware import OYMOTION_PROFILES, Source, ports
 from ..protocol import ANGLES, CLASSES, Plan
 from ..storage import Dataset
 from .diagrams import Diagram
@@ -62,7 +62,9 @@ class Window(QMainWindow):
             self.port.setEditText(port)
         self.auto = QCheckBox("자동 재연결")
         self.auto.setChecked(True)
-        self.oymotion_imu = QCheckBox("OYMotion IMU도 요청")
+        self.oymotion_profile = QComboBox()
+        for key, profile in OYMOTION_PROFILES.items():
+            self.oymotion_profile.addItem(profile["label"], key)
         self.device_status = QLabel("연결 대기")
         self.telemetry = QLabel()
         self.telemetry.setWordWrap(True)
@@ -71,7 +73,7 @@ class Window(QMainWindow):
         device.addRow(self.buttons(("검색", self.refresh_ports), ("연결", self.connect_source),
                                    ("해제", self.disconnect_source)), self.auto)
         device.addRow(self.device_status)
-        device.addRow(self.oymotion_imu)
+        device.addRow("OYMotion 수신 구성", self.oymotion_profile)
         device.addRow(self.telemetry)
 
         plan = self.page("수집 계획")
@@ -102,7 +104,8 @@ class Window(QMainWindow):
             grid.addWidget(box, i//4, i%4)
             box.toggled.connect(self.update_plan)
         plan.addRow("수집 클래스", classes)
-        plan.addRow(self.buttons(("파일럿 0°", lambda: self.preset((0,), 10)),
+        plan.addRow(self.buttons(("장치 검증 0°×2", self.device_check_preset),
+                                 ("파일럿 0°", lambda: self.preset((0,), 10)),
                                  ("1차 0°/±45°", lambda: self.preset((0, 45, -45), 20)),
                                  ("전체 9각도", lambda: self.preset(ANGLES, 20))))
         self.summary = QLabel()
@@ -248,7 +251,7 @@ class Window(QMainWindow):
             self.replay = Path(path)
         self.active_source = mode
         self.source = Source(mode, self.port.currentText().strip(), self.replay, self.auto.isChecked(),
-                             oymotion_imu=self.oymotion_imu.isChecked())
+                             oymotion_profile=self.oymotion_profile.currentData())
         self.source.packet.connect(self.packet)
         self.source.status.connect(self.status)
         self.source.start()
@@ -312,6 +315,13 @@ class Window(QMainWindow):
         self.fields["angles"].setText(", ".join(map(str, angles)))
         self.fields["repeats"].setText(str(repeats))
 
+    def device_check_preset(self):
+        # COLLECTION_PROTOCOL: 0°·1세션·클래스당 2회, 정식 데이터와 분리된 폴더.
+        self.preset((0,), 2)
+        self.fields["sessions"].setText("1")
+        self.purpose.setCurrentIndex(self.purpose.findData("hardware_check"))
+        self.destination.setText(str(LOCAL / "device_check"))
+
     def default_destination(self):
         self.destination.setText(str(LOCAL / self.mode.currentData()))
 
@@ -325,7 +335,8 @@ class Window(QMainWindow):
         root = Path(self.destination.text()).expanduser().resolve() / f"MyoSync_{uuid.uuid4().hex[:12]}"
         source = self.mode.currentData()
         purpose = "software_test" if source in ("synthetic", "replay") else self.purpose.currentData()
-        self.set_dataset(Dataset.create(root, self.read_plan(), source, purpose))
+        self.set_dataset(Dataset.create(root, self.read_plan(), source, purpose,
+                                        oymotion_profile=self.oymotion_profile.currentData()))
 
     def restore(self):
         self.check_dataset_change()
@@ -392,6 +403,9 @@ class Window(QMainWindow):
             raise ValueError("현재 trial을 종료하세요")
         if not self.dataset or not self.connected or self.active_source != self.dataset.manifest["source"]:
             raise ValueError("데이터셋과 동일한 입력 소스를 먼저 연결하세요")
+        expected = self.dataset.manifest.get("oymotion_profile")
+        if self.active_source == "oymotion" and expected and expected != self.source.oymotion_profile:
+            raise ValueError(f"데이터셋 수신 구성({OYMOTION_PROFILES[expected]['label']})으로 다시 연결하세요")
         item = self.block_selector.currentData()
         verified = float(self.verified.text()) if self.verified.text().strip() else None
         if verified is not None and (not np.isfinite(verified) or abs(verified) > 180 or not self.method.text().strip()):
@@ -441,7 +455,9 @@ class Window(QMainWindow):
         now = time.perf_counter_ns()
         self.trial = dict(trial_id=uuid.uuid4().hex, slot=slot, clock_run_id=self.clock_run,
                           attempt=1+sum(r["slot"] == slot for r in previous), commanded_label=item["labels"][slot])
-        self.capture = Capture(now, self.dataset.protocol["settings"]["durations"], self.active_source)
+        profile = OYMOTION_PROFILES[self.source.oymotion_profile] if self.active_source == "oymotion" else None
+        self.capture = Capture(now, self.dataset.protocol["settings"]["durations"], self.active_source,
+                               **(dict(emg_rate=profile["emg_rate"], imu_kinds=profile["imu"]) if profile else {}))
         self.drawing.label = self.trial["commanded_label"]
         self.drawing.update()
         self.phase_events = set()
@@ -592,7 +608,8 @@ class Window(QMainWindow):
             return
         if self.source and self.source.isRunning():
             self.source.requestInterruption()
-            if not self.source.wait(5000):
+            # CollectorReader.close waits up to 10 s for the vendor SDK to drop the BLE link.
+            if not self.source.wait(12000):
                 event.ignore()
                 return
         if self.dataset_lock:

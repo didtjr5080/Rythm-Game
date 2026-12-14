@@ -146,9 +146,9 @@ def test_oymotion_reopens_after_disconnect_and_stuck_search(monkeypatch):
         error = None
         stopped = False
 
-        def __init__(self, port, packet, status, *, imu):
+        def __init__(self, port, packet, status, *, imu, switch, emg_rate):
             assert port == "COM9"
-            assert not imu
+            assert not imu and (switch, emg_rate) == (0x80, 500)
             assert all(reader.stopped for reader in readers)
             readers.append(self)
             self.connected = self.verified = len(readers) != 2
@@ -175,5 +175,84 @@ def test_oymotion_reopens_after_disconnect_and_stuck_search(monkeypatch):
     worker.oymotion()
     assert len(readers) == 3 and all(reader.stopped for reader in readers)
     assert [kind for kind, _ in statuses].count("connected") == 2
-    assert any("15초" in message for kind, message in statuses if kind == "error")
+    assert any("30초" in message for kind, message in statuses if kind == "error")
     assert any("마지막 단계: SCANNING FOR ARMBAND" in message for kind, message in statuses if kind == "error")
+
+
+def test_oymotion_profiles_exclude_reproduced_uart_overflow():
+    # 2026-12-14: 500Hz/12bit EMG + Quaternion/Acc/Gyro stalled every stream after ~0.5 s and
+    # wedged the 115200-baud dongle. Only the hardware-verified profiles may be offered.
+    from experiments.myo_data_collector.hardware.profiles import OYMOTION_PROFILES
+    from experiments.myo_data_collector.hardware.oymotion import ACC, GYRO, QUAT, EMG_RAW
+
+    for profile in OYMOTION_PROFILES.values():
+        assert profile["switch"] & EMG_RAW
+        assert not (profile["emg_rate"] == 500 and profile["switch"] & (ACC | GYRO))
+        kinds = {"quat": QUAT, "acc": ACC, "gyro": GYRO}
+        assert profile["switch"] == EMG_RAW | sum(kinds[k] for k in profile["imu"])
+
+
+def test_source_passes_profile_to_reader(monkeypatch):
+    from experiments.myo_data_collector import hardware
+    from experiments.myo_data_collector.hardware import oymotion
+
+    seen = {}
+
+    class FakeReader:
+        error, connected, verified, status, stopped = "stop", False, False, "", True
+
+        def __init__(self, port, packet, status, **config):
+            seen.update(config)
+
+        def close(self):
+            pass
+
+    monkeypatch.setattr(oymotion, "CollectorReader", FakeReader)
+    worker = hardware.Source("oymotion", "COM9", None, False, oymotion_profile="emg250_imu")
+    worker.oymotion()
+    assert seen == dict(imu=True, switch=0x93, emg_rate=250)
+
+
+def test_collector_reader_close_outlasts_sdk_deinit():
+    # The vendor hub_deinit waits ~5.5 s for link termination; a 3 s join let the process exit
+    # mid-teardown and the next scan could not find the armband.
+    from experiments.myo_data_collector.hardware.oymotion import CollectorReader
+
+    joined = []
+
+    class Thread:
+        def join(self, timeout):
+            joined.append(timeout)
+
+        def is_alive(self):
+            return False
+
+    reader = CollectorReader.__new__(CollectorReader)
+    reader._stop = __import__("threading").Event()
+    reader._thread = Thread()
+    reader.close()
+    assert reader._stop.is_set() and joined[0] >= 6 and reader.stopped
+
+
+def test_emg_decoding_by_resolution():
+    from experiments.myo_data_collector.hardware.oymotion import decode_emg
+
+    twelve = bytes(range(16))
+    assert decode_emg(twelve, 12)[0][0] == 0x0100
+    assert decode_emg(bytes(range(16)), 8) == [tuple(range(8)), tuple(range(8, 16))]
+    with pytest.raises(ValueError):
+        decode_emg(bytes(12), 8)
+
+
+def test_capture_quality_follows_profile_rate_and_streams():
+    capture = Capture(0, (1, 2, 3), "oymotion", emg_rate=250, imu_kinds=("quat",))
+    for tick in range(1, 2000):
+        stamp = tick * 2_000_000
+        if tick % 2 == 0:
+            capture.add(stamp, "emg", [[2048]*8])
+        if tick % 10 == 0:
+            capture.add(stamp, "quat", (1, 0, 0, 0))
+    quality = capture.quality()
+    assert round(quality["action_rates_hz"]["emg"]) == 250
+    assert set(quality["action_rates_hz"]) == {"emg", "quat"}
+    assert not {"emg_rate", "emg_action_short", "quat_action_short"} & set(quality["warnings"])

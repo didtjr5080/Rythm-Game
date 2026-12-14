@@ -9,6 +9,8 @@ from serial.tools.list_ports import comports
 from experiments.myo_pinch.hardware import Dongle, EMG_HANDLES
 from experiments.myo_pinch.train import recordings
 
+from .profiles import OYMOTION_PROFILES
+
 
 def ports():
     return [p.device for p in comports() if (p.vid, p.pid) in ((0x0403, 0x6001), (0x2458, 1))]
@@ -18,10 +20,15 @@ class Source(QThread):
     packet = pyqtSignal(object, str, object, object)
     status = pyqtSignal(str, str)
 
-    def __init__(self, mode, port, replay, reconnect, *, oymotion_imu=False):
+    def __init__(self, mode, port, replay, reconnect, *, oymotion_profile="emg500"):
         super().__init__()
         self.mode, self.port, self.replay, self.reconnect = mode, port, replay, reconnect
-        self.oymotion_imu = oymotion_imu
+        self.oymotion_profile = oymotion_profile
+        self.profile = OYMOTION_PROFILES[oymotion_profile]
+
+    @property
+    def oymotion_imu(self):
+        return bool(self.profile["imu"])
 
     def run(self):
         if self.mode == "oymotion":
@@ -104,7 +111,8 @@ class Source(QThread):
                 if previous_error:
                     message += f" · 직전 오류: {previous_error}"
                 self.status.emit("connecting", message)
-                reader = CollectorReader(self.port, forward, status, imu=self.oymotion_imu)
+                reader = CollectorReader(self.port, forward, status, imu=self.oymotion_imu,
+                                         switch=self.profile["switch"], emg_rate=self.profile["emg_rate"])
                 while not self.isInterruptionRequested():
                     if reader.error:
                         raise OSError(reader.error)
@@ -126,8 +134,9 @@ class Source(QThread):
                             raise TimeoutError("OYMotion Raw EMG 수신이 3초 이상 중단됐습니다")
                         if not ready and now-configured_since > 5_000_000_000:
                             raise TimeoutError("장치는 연결됐지만 Raw EMG가 시작되지 않았습니다")
-                    elif now-started > 15_000_000_000:
-                        raise TimeoutError(f"15초 안에 gForcePro+ 연결을 완료하지 못했습니다 · 마지막 단계: {stage}")
+                    elif now-started > 30_000_000_000:
+                        # 실측: 검색 1주기(~10초)를 놓치면 발견에 ~12초, 연결 완료까지 ~13초가 걸린다.
+                        raise TimeoutError(f"30초 안에 gForcePro+ 연결을 완료하지 못했습니다 · 마지막 단계: {stage}")
                     self.msleep(20)
             except (OSError, ValueError) as exc:
                 previous_error = str(exc)

@@ -14,7 +14,7 @@ python -m venv experiments/myo_data_collector/local/venv
 
 포트 번호가 바뀌면 실제 번호로 변경한다. 단일 FTDI 동글은 포트를 비워 자동 선택할 수 있다. 기존 게임이 COM 포트를 사용 중이면 먼저 종료한다.
 
-기본 OYMotion 연결은 기존 게임과 동일하게 Raw EMG만 구독한다. 8채널 EMG가 들어오는지 먼저 확인한다. IMU까지 수집할 때는 연결을 해제한 뒤 **OYMotion IMU도 요청**을 켜고 다시 연결한다. EMG 전용 상태에서는 IMU 관련 값이 비어 있으며, 품질 검사에 IMU 수신 부족이 표시된다.
+**OYMotion 수신 구성**은 연결 전에 고른다. 동글 UART(115,200 baud) 대역폭 때문에 EMG 500Hz와 가속도·자이로를 함께 받을 수 없어, 실측 검증한 세 가지만 제공한다. ① Raw EMG 500Hz 전용(기존 게임과 동일) ② Raw EMG 500Hz + Quaternion ③ Raw EMG 250Hz + Quaternion·가속도·자이로. 선택한 구성은 데이터셋에 기록되고, 같은 구성으로 연결해야 착용 확인이 된다. 연결 중 모든 스트림이 멈추고 재검색이 실패하면 동글을 다시 꽂는다. 자세한 내용은 [실기기 검증](reports/HARDWARE_VALIDATION.md)을 참고한다. 연결 진단은 `python -m experiments.myo_data_collector.hardware.probe --port COM9 [--imu --switch 0x90] --duration 30`으로 하며, 집계 결과만 `local/diagnostics/`에 저장된다.
 
 1. **장치** 탭에서 연결하고 EMG와 IMU 수신 상태를 본다.
 2. **수집 계획**에서 피험자 가명, 팔, 착용 위치, 각도, 반복을 정해 **새 데이터셋**을 누른다.

@@ -7,6 +7,7 @@ import re
 from tempfile import NamedTemporaryFile
 import uuid
 
+from ..hardware.profiles import OYMOTION_PROFILES
 from ..protocol import CLASSES
 
 EMG = ["sample_index", "host_timestamp_ns", "packet_index", "sample_in_packet", "phase",
@@ -28,7 +29,7 @@ class Dataset:
         self.classes = {row["id"]: row for row in self._read(self.root / "label_map.json")}
 
     @classmethod
-    def create(cls, root, plan, source, purpose="research"):
+    def create(cls, root, plan, source, purpose="research", oymotion_profile=None):
         root = Path(root)
         root.mkdir(parents=True)
         cls._atomic(root / "label_map.json", list(CLASSES.values()))
@@ -36,7 +37,9 @@ class Dataset:
         cls._atomic(root / "dataset_manifest.json", dict(schema=1, source=source, purpose=purpose,
                     created_utc=datetime.now(timezone.utc).isoformat(),
                     host_clock="time.perf_counter_ns; shared within clock_run_id",
-                    emg=("unsigned 12-bit ADC at 500 Hz" if source == "oymotion" else "signed 8-bit at 200 Hz")
+                    oymotion_profile=oymotion_profile if source == "oymotion" else None,
+                    emg=(f"unsigned 12-bit ADC at {OYMOTION_PROFILES[oymotion_profile or 'emg500']['emg_rate']} Hz"
+                         if source == "oymotion" else "signed 8-bit at 200 Hz")
                     + "; host packet/sample indices, original channel order",
                     imu=("separate wxyz float, acceleration and gyro signed fixed-point /65536; "
                          "physical units and coordinate convention unverified" if source == "oymotion" else

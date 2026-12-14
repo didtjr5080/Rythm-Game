@@ -4,7 +4,9 @@ NS = 1_000_000_000
 
 
 class Capture:
-    def __init__(self, start_ns, durations, source="hardware"):
+    def __init__(self, start_ns, durations, source="hardware", *, emg_rate=500,
+                 imu_kinds=("quat", "acc", "gyro")):
+        self.emg_rate, self.imu_kinds = emg_rate, tuple(imu_kinds)
         edges = np.r_[0, np.cumsum(durations)]
         self.edges = [start_ns + round(t * NS) for t in edges]
         self.emg, self.imu = [], []
@@ -66,9 +68,9 @@ class Capture:
         rates, gaps = {}, {}
         specs = [("emg", self.emg, 200, .08), ("imu", self.imu, 50, .15)]
         if self.source == "oymotion":
-            specs = [("emg", self.emg, 500, .4)]
+            specs = [("emg", self.emg, self.emg_rate, .4)]
             specs.extend((kind, [row for row in self.imu if row[-1] == kind], None, .5)
-                         for kind in ("quat", "acc", "gyro"))
+                         for kind in self.imu_kinds)
         for name, rows, expected, tolerance in specs:
             stamps = np.array([row[1] for row in rows], dtype=np.int64)
             selected = stamps[(stamps >= action) & (stamps < end)]

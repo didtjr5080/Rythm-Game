@@ -1,3 +1,4 @@
+- 2026-12-14 · EXTRACTED · MyoSync gForcePro+ 실기기 검증: EMG+IMU 동시 수신 정지 원인(동글 UART 115,200 baud 초과) 확인, 수신 구성 선택 추가, 0° 장치 검증 수집 완료. [보고서](experiments/myo_data_collector/reports/HARDWARE_VALIDATION.md)
 - 2026-12-14 ? EXTRACTED ? Myo PINCH Ridge/RLS ???? ?? ??? ?? ??? ????. [?? ??](experiments/myo_pinch/README.md)
 
 Project Knowledge Log
